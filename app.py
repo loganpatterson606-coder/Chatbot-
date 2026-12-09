@@ -151,6 +151,20 @@ def api_chat():
     body = request.get_json(silent=True) or {}
     message = str(body.get("message", "")).strip()
     history = body.get("history", [])
+    pending = session.get("pending_github_action")
+    if pending:
+        if message.upper() == "CANCEL":
+            session.pop("pending_github_action", None)
+            return jsonify({"reply": "Cancelled. No GitHub changes were made."})
+        if message.upper() == "CONFIRM":
+            try:
+                result = run_github_tool(pending["name"], pending["args"])
+                session.pop("pending_github_action", None)
+                return jsonify({"reply": "Confirmed and completed: " + json.dumps(result)})
+            except Exception as exc:
+                session.pop("pending_github_action", None)
+                return jsonify({"error": str(exc)}), 502
+        return jsonify({"reply": "A GitHub change is waiting for confirmation. Reply exactly CONFIRM to perform the displayed action, or CANCEL to abandon it."})
     if not message:
         return jsonify({"error": "Enter a message."}), 400
     if len(message) > 12000:
@@ -171,8 +185,17 @@ def api_chat():
             for call in assistant_message.tool_calls:
                 try:
                     args = json.loads(call.function.arguments or "{}")
-                    result = run_github_tool(call.function.name, args)
-                    tool_content = json.dumps(result)
+                    if call.function.name in ("delete_repository", "delete_file", "write_file"):
+                        session["pending_github_action"] = {"name": call.function.name, "args": args}
+                        tool_content = json.dumps({
+                            "confirmation_required": True,
+                            "action": call.function.name,
+                            "target": args.get("full_name", "") + ("/" + args.get("path", "") if args.get("path") else ""),
+                            "instruction": "Do not execute this action now. Tell the user exactly what will change and ask them to reply exactly CONFIRM. They may reply CANCEL."
+                        })
+                    else:
+                        result = run_github_tool(call.function.name, args)
+                        tool_content = json.dumps(result)
                 except Exception as exc:
                     tool_content = json.dumps({"error": str(exc)})
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": tool_content})
