@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repo Assistant</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#e8edf7}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 15% 0,#1c2b4b 0,transparent 38%),#0b1020}
+main{max-width:900px;margin:0 auto;padding:32px 18px;display:flex;flex-direction:column;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}h1{font-size:24px;margin:0}p.sub{color:#9aa8c0;margin:6px 0 0;font-size:14px}
+.panel{background:#111a2d;border:1px solid #293650;border-radius:16px;padding:18px}
+#login{max-width:420px;margin:auto;width:100%}input,textarea{width:100%;background:#0b1324;color:#edf3ff;border:1px solid #35445f;border-radius:10px;padding:13px;font:inherit}
+button{background:#4f7cff;color:white;border:0;border-radius:10px;padding:11px 16px;font-weight:650;cursor:pointer}button.secondary{background:#26344e}button:disabled{opacity:.5;cursor:wait}
+#chat{display:none;flex:1;min-height:0}#messages{flex:1;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:4px 2px 18px;min-height:380px}
+.msg{max-width:88%;padding:13px 15px;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}.user{align-self:flex-end;background:#294a91}.assistant{align-self:flex-start;background:#1b2940;border:1px solid #30415e}
+form{display:flex;gap:10px;align-items:flex-end}textarea{resize:vertical;min-height:52px;max-height:180px}#composer{display:grid;grid-template-columns:1fr auto;gap:10px}
+.note{font-size:12px;color:#94a3b8;line-height:1.5;margin-top:14px}.error{color:#ff9c9c;margin-top:10px}
+a{color:#9db8ff}
+</style>
+</head>
+<body><main>
+<header><div><h1>Repo Assistant</h1><p class="sub">Manage your GitHub repositories with AI</p></div><button id="logout" class="secondary" style="display:none">Sign out</button></header>
+<section id="login" class="panel"><h2>Admin sign in</h2><p class="sub">Use the private ADMIN_PASSWORD configured in Render.</p><form id="loginForm"><input id="password" type="password" placeholder="Admin password" autocomplete="current-password" required><button>Sign in</button></form><div id="loginError" class="error"></div><p class="note">This dashboard is protected by your server-side password. Never paste API keys or GitHub tokens into chat.</p></section>
+<section id="chat" class="panel"><div id="messages"><div class="msg assistant">Hi. I can list, create, inspect, edit and delete repositories and files on the GitHub account connected to this app. I'll ask for confirmation before destructive changes.</div></div><form id="chatForm"><div style="flex:1"><textarea id="message" placeholder="Ask me to list your repositories or create a new one..." required></textarea></div><button id="send">Send</button></form><p class="note">Deleting a repository is permanent. The assistant must confirm the exact target with you before doing it.</p></section>
+</main>
+<script>
+const loginPanel=document.getElementById('login'),chat=document.getElementById('chat'),logout=document.getElementById('logout'),messages=document.getElementById('messages');
+let history=[];
+function show(auth){loginPanel.style.display=auth?'none':'block';chat.style.display=auth?'flex':'none';logout.style.display=auth?'block':'none'}
+async function status(){try{const r=await fetch('/api/status');const d=await r.json();show(d.authenticated)}catch{show(false)}}
+function add(role,text){const el=document.createElement('div');el.className='msg '+role;el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight}
+document.getElementById('loginForm').addEventListener('submit',async e=>{e.preventDefault();const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('password').value})});const d=await r.json();if(r.ok){document.getElementById('password').value='';document.getElementById('loginError').textContent='';show(true)}else document.getElementById('loginError').textContent=d.error||'Sign in failed'});
+document.getElementById('chatForm').addEventListener('submit',async e=>{e.preventDefault();const box=document.getElementById('message'),send=document.getElementById('send'),text=box.value.trim();if(!text)return;add('user',text);history.push({role:'user',content:text});box.value='';send.disabled=true;send.textContent='Thinking…';try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,history:history.slice(0,-1)})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');add('assistant',d.reply);history.push({role:'assistant',content:d.reply})}catch(err){add('assistant','Error: '+err.message)}finally{send.disabled=false;send.textContent='Send';box.focus()}});
+logout.addEventListener('click',async()=>{await fetch('/api/logout',{method:'POST'});history=[];messages.innerHTML='';show(false)});
+status();
+</script></body></html>
