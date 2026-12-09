@@ -1,3 +1,4 @@
+{% raw %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -66,3 +67,4 @@ document.querySelectorAll('.prompt').forEach(b=>b.addEventListener('click',()=>s
 $('newChat').addEventListener('click',newChat);$('clearChat').addEventListener('click',newChat);$('menuBtn').addEventListener('click',()=>{sidebar.classList.add('open');overlay.classList.add('show')});overlay.addEventListener('click',closeMenu);
 $('signOut').addEventListener('click',async()=>{await fetch('/api/logout',{method:'POST'});newChat();show(false)});icons();status();
 </script></body></html>
+{% endraw %}
