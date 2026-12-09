@@ -17,7 +17,7 @@ A Flask-hosted AI chatbot for managing repositories and files in the GitHub acco
 - `ADMIN_PASSWORD`: long unique password to access this dashboard.
 - `FLASK_SECRET_KEY`: long random session signing secret.
 
-For the GitHub token, select only the repositories you want this app to manage and grant repository permissions needed for Contents (read/write) and Administration (read/write for repository creation/deletion). Keep the token private and rotate it if exposed.
+For the GitHub token, select only the repositories you want this app to manage. Grant Contents (read/write), Administration (write for repository deletion), and Repository creation (write for creating repositories). Metadata read is also needed and is normally selected automatically. GitHub documents these permission requirements in its [fine-grained token permission reference](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens). Keep the token private and rotate it if exposed.
 
 ## Safety
 
